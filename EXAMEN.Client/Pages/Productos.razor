@@ -1,0 +1,234 @@
+﻿@page "/productos"  <!-- Indica que este componente se mostrará al navegar a /productos -->
+@using System.ComponentModel.DataAnnotations  <!-- Para usar validaciones con DataAnnotations -->
+
+<h3 class="text-center text-primary mb-4">Gestión de Productos</h3>
+
+<div class="card shadow p-4 border-0 rounded-4">
+
+    @if (mostrarExistencias)
+    {
+        <!-- Vista de existencias por departamento -->
+        <h4 class="text-success mb-3">Existencias por Departamento</h4>
+        <table class="table table-striped table-bordered">
+            <thead class="table-success">
+                <tr>
+                    <th>Departamento</th>
+                    <th>Cantidad de Productos</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Muestra el conteo de productos agrupados por departamento -->
+                @foreach (var dep in ExistenciasPorDepartamento)
+                {
+                    <tr>
+                        <td>@dep.Key</td>
+                        <td>@dep.Value</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <!-- Botón para regresar al listado principal -->
+        <button class="btn btn-secondary mt-3" @onclick="MostrarListado">Volver al Listado</button>
+    }
+    else
+    {
+        <!-- Formulario para agregar o editar productos -->
+        <EditForm Model="@productoActual" OnValidSubmit="GuardarProducto">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <!-- Campo: Número de inventario -->
+            <div class="mb-3">
+                <label class="form-label">Número de Inventario:</label>
+                <InputNumber @bind-Value="productoActual.NumInventario" class="form-control" />
+                <ValidationMessage For="@(() => productoActual.NumInventario)" />
+            </div>
+
+            <!-- Campo: Nombre del producto -->
+            <div class="mb-3">
+                <label class="form-label">Nombre del Producto:</label>
+                <InputText @bind-Value="productoActual.Nombre" class="form-control" />
+                <ValidationMessage For="@(() => productoActual.Nombre)" />
+            </div>
+
+            <!-- Campo: Departamento -->
+            <div class="mb-3">
+                <label class="form-label">Departamento:</label>
+                <InputSelect @bind-Value="productoActual.Departamento" class="form-select">
+                    <option value="">Seleccione...</option>
+                    <option>Frutas</option>
+                    <option>Verduras</option>
+                    <option>Lácteos</option>
+                </InputSelect>
+                <ValidationMessage For="@(() => productoActual.Departamento)" />
+            </div>
+
+            <!-- Mensaje de error cuando el número de inventario se repite -->
+            @if (!string.IsNullOrEmpty(errorMensaje))
+            {
+                <div class="alert alert-danger">@errorMensaje</div>
+            }
+
+            <!-- Botones del formulario -->
+            @if (editando)
+            {
+                <!-- Si estamos editando un producto -->
+                <button class="btn btn-warning me-2" type="submit">Actualizar</button>
+                <button class="btn btn-secondary" type="button" @onclick="CancelarEdicion">Cancelar</button>
+            }
+            else
+            {
+                <!-- Si estamos agregando un nuevo producto -->
+                <button class="btn btn-primary" type="submit">Guardar</button>
+            }
+        </EditForm>
+
+        <hr />
+
+        <!-- Título de lista y botón para ver existencias -->
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h4 class="text-secondary">Lista de Productos</h4>
+            <button class="btn btn-success" @onclick="MostrarExistencias">Ver Existencias</button>
+        </div>
+
+        <!-- Tabla que muestra todos los productos registrados -->
+        <table class="table table-hover table-bordered">
+            <thead class="table-light">
+                <tr>
+                    <th>Inventario</th>
+                    <th>Nombre</th>
+                    <th>Departamento</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in productos)
+                {
+                    <tr>
+                        <td>@p.NumInventario</td>
+                        <td>@p.Nombre</td>
+                        <td>@p.Departamento</td>
+                        <td>
+                            <!-- Botones para editar o eliminar -->
+                            <button class="btn btn-sm btn-warning me-2" @onclick="() => EditarProducto(p)">Editar</button>
+                            <button class="btn btn-sm btn-danger" @onclick="() => EliminarProducto(p.NumInventario)">Eliminar</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    // Lista donde se almacenan los productos en memoria
+    private List<Producto> productos = new();
+
+    // Producto actual que se está creando o editando
+    private Producto productoActual = new();
+
+    // Variables de control
+    private bool editando = false;          // Indica si se está editando
+    private string? errorMensaje;           // Guarda mensajes de error
+    private bool mostrarExistencias = false; // Cambia entre vistas (listado / existencias)
+
+    // Método principal que guarda o actualiza un producto
+    private void GuardarProducto()
+    {
+        errorMensaje = null;
+
+        // Valida que no se repita el número de inventario
+        if (!editando && productos.Any(p => p.NumInventario == productoActual.NumInventario))
+        {
+            errorMensaje = "❌ El número de inventario ya está registrado.";
+            return;
+        }
+
+        // Si estamos editando, se actualizan los datos
+        if (editando)
+        {
+            var prod = productos.FirstOrDefault(p => p.NumInventario == productoActual.NumInventario);
+            if (prod != null)
+            {
+                prod.Nombre = productoActual.Nombre;
+                prod.Departamento = productoActual.Departamento;
+            }
+            editando = false;
+        }
+        else
+        {
+            // Si es nuevo, se agrega a la lista
+            productos.Add(new Producto
+            {
+                NumInventario = productoActual.NumInventario,
+                Nombre = productoActual.Nombre,
+                Departamento = productoActual.Departamento
+            });
+        }
+
+        // Limpia el formulario
+        productoActual = new();
+    }
+
+    // Elimina un producto por su número de inventario
+    private void EliminarProducto(int numInv)
+    {
+        var p = productos.FirstOrDefault(p => p.NumInventario == numInv);
+        if (p != null)
+            productos.Remove(p);
+    }
+
+    // Carga los datos del producto seleccionado para edición
+    private void EditarProducto(Producto p)
+    {
+        productoActual = new Producto
+        {
+            NumInventario = p.NumInventario,
+            Nombre = p.Nombre,
+            Departamento = p.Departamento
+        };
+        editando = true;
+    }
+
+    // Cancela la edición y limpia el formulario
+    private void CancelarEdicion()
+    {
+        productoActual = new();
+        editando = false;
+        errorMensaje = null;
+    }
+
+    // Muestra la vista de existencias por departamento
+    private void MostrarExistencias()
+    {
+        mostrarExistencias = true;
+    }
+
+    // Regresa a la vista del listado normal
+    private void MostrarListado()
+    {
+        mostrarExistencias = false;
+    }
+
+    // Calcula la cantidad de productos por departamento (usando GroupBy)
+    private Dictionary<string, int> ExistenciasPorDepartamento =>
+        productos.GroupBy(p => p.Departamento)
+                 .ToDictionary(g => g.Key, g => g.Count());
+
+    // Clase del modelo con validaciones
+    public class Producto
+    {
+        [Required(ErrorMessage = "El número de inventario es obligatorio.")]
+        [Range(1, int.MaxValue, ErrorMessage = "Debe ser un número positivo.")]
+        public int NumInventario { get; set; }
+
+        [Required(ErrorMessage = "El nombre no puede estar vacío.")]
+        [MaxLength(200, ErrorMessage = "El nombre no puede tener más de 200 caracteres.")]
+        public string? Nombre { get; set; }
+
+        [Required(ErrorMessage = "Seleccione un departamento.")]
+        [RegularExpression("^(Frutas|Verduras|Lácteos)$", ErrorMessage = "Departamento inválido.")]
+        public string? Departamento { get; set; }
+    }
+}
